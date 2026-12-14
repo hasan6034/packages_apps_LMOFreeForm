@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -30,6 +28,7 @@ import com.android.settingslib.spa.widget.preference.SwitchPreferenceModel
 import com.android.settingslib.spa.widget.scaffold.SettingsScaffold
 import com.libremobileos.sidebar.utils.toKey
 import com.android.settingslib.spa.widget.ui.Category
+import com.android.settingslib.spa.widget.ui.LazyCategory
 import com.libremobileos.sidebar.R
 import com.libremobileos.sidebar.bean.SidebarAppInfo
 import com.libremobileos.sidebar.service.SidebarMonitorService
@@ -76,46 +75,48 @@ fun SidebarSettingsPage(
             
             val autoEnableChecked = remember { mutableStateOf(viewModel.getAutoEnableSelectedAppsEnabled()) }
             val autoEnableSummary = stringResource(R.string.sidebar_auto_enable_selected_apps_summary)
-            SwitchPreference(
-                model = object : SwitchPreferenceModel {
-                    override val title = stringResource(R.string.sidebar_auto_enable_selected_apps)
-                    override val summary = { autoEnableSummary }
-                    override val checked = { autoEnableChecked.value }
-                    override val changeable = { viewModel.isEnabled }
-                    override val onCheckedChange: (Boolean) -> Unit = {
-                        autoEnableChecked.value = it
-                        viewModel.setAutoEnableSelectedAppsEnabled(it)
-                        val intent = Intent(context, SidebarMonitorService::class.java)
-                        if (it || mainChecked.value) {
-                            context.startService(intent)
-                        } else {
-                            context.stopService(intent)
+            Category {
+                SwitchPreference(
+                    model = object : SwitchPreferenceModel {
+                        override val title = stringResource(R.string.sidebar_auto_enable_selected_apps)
+                        override val summary = { autoEnableSummary }
+                        override val checked = { autoEnableChecked.value }
+                        override val changeable = { viewModel.isEnabled }
+                        override val onCheckedChange: (Boolean) -> Unit = {
+                            autoEnableChecked.value = it
+                            viewModel.setAutoEnableSelectedAppsEnabled(it)
+                            val intent = Intent(context, SidebarMonitorService::class.java)
+                            if (it || mainChecked.value) {
+                                context.startService(intent)
+                            } else {
+                                context.stopService(intent)
+                            }
                         }
                     }
+                )
+
+                if (autoEnableChecked.value) {
+                    val perAppConfigSummary = stringResource(R.string.sidebar_per_app_config_summary)
+                    Preference(
+                        model = object : PreferenceModel {
+                            override val title = stringResource(R.string.sidebar_per_app_config)
+                            override val summary = { perAppConfigSummary }
+                            override val onClick = {
+                                val intent = Intent(context, SidebarPerAppConfigActivity::class.java)
+                                context.startActivity(intent)
+                            }
+                        }
+                    )
                 }
-            )
-            
-            if (autoEnableChecked.value) {
-                val perAppConfigSummary = stringResource(R.string.sidebar_per_app_config_summary)
-                Preference(
-                    model = object : PreferenceModel {
-                        override val title = stringResource(R.string.sidebar_per_app_config)
-                        override val summary = { perAppConfigSummary }
-                        override val onClick = {
-                            val intent = Intent(context, SidebarPerAppConfigActivity::class.java)
-                            context.startActivity(intent)
-                        }
-                    }
-                )
-            }
-            
-            if (mainChecked.value) {
-                SidebarSettingSwitch(
-                    title = stringResource(R.string.sidebar_predicted_apps),
-                    summary = stringResource(R.string.sidebar_predicted_apps_summary),
-                    isChecked = viewModel.isPredictedAppsEnabled(),
-                    onCheckedChange = { viewModel.setPredictedAppsEnabled(it) }
-                )
+
+                if (mainChecked.value) {
+                    SidebarSettingSwitch(
+                        title = stringResource(R.string.sidebar_predicted_apps),
+                        summary = stringResource(R.string.sidebar_predicted_apps_summary),
+                        isChecked = viewModel.isPredictedAppsEnabled(),
+                        onCheckedChange = { viewModel.setPredictedAppsEnabled(it) }
+                    )
+                }
             }
             
             if (mainChecked.value) {
@@ -130,26 +131,24 @@ fun SidebarAppList(
     viewModel: SidebarSettingsViewModel
 ) {
     val sidebarApps by viewModel.appListFlow.collectAsState()
-    Category(
-        title = stringResource(R.string.sidebar_app_setting_label)
-    ) {
-        LazyColumn {
-            items(
-                items = sidebarApps,
-                key = { it.toKey() }
-            ) { appInfo ->
-                SidebarAppListItem(
-                    appInfo = appInfo,
-                    onCheckedChange = { isChecked ->
-                        if (isChecked) {
-                            viewModel.addPinnedApp(appInfo)
-                        } else {
-                            viewModel.deletePinnedApp(appInfo)
-                        }
-                    }
-                )
+    val title = stringResource(R.string.sidebar_app_setting_label)
+    LazyCategory(
+        count = sidebarApps.size,
+        key = { sidebarApps[it].toKey() },
+        groupTitle = { title },
+        hasIcon = { true },
+    ) { index ->
+        val appInfo = sidebarApps[index]
+        SidebarAppListItem(
+            appInfo = appInfo,
+            onCheckedChange = { isChecked ->
+                if (isChecked) {
+                    viewModel.addPinnedApp(appInfo)
+                } else {
+                    viewModel.deletePinnedApp(appInfo)
+                }
             }
-        }
+        )
     }
 }
 

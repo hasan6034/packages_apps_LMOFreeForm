@@ -2,52 +2,40 @@
  * SPDX-FileCopyrightText: DerpFest AOSP
  * SPDX-FileCopyrightText: crDroid Android Project
  * SPDX-FileCopyrightText: 2026 kenway214
+ * SPDX-FileCopyrightText: 2026 AlphaDroid
  * SPDX-License-Identifier: Apache-2.0
  */
 
 package com.libremobileos.sidebar.ui.sidebar
 
 import android.content.SharedPreferences
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.LocalNavController
 import com.android.settingslib.spa.framework.compose.NavControllerWrapper
-import com.android.settingslib.spa.widget.scaffold.SettingsScaffold
+import com.android.settingslib.spa.widget.preference.ListPreference
+import com.android.settingslib.spa.widget.preference.ListPreferenceModel
+import com.android.settingslib.spa.widget.preference.ListPreferenceOption
+import com.android.settingslib.spa.widget.preference.Preference
+import com.android.settingslib.spa.widget.preference.PreferenceModel
+import com.android.settingslib.spa.widget.preference.SliderPreference
+import com.android.settingslib.spa.widget.preference.SliderPreferenceModel
+import com.android.settingslib.spa.widget.preference.SwitchPreference
+import com.android.settingslib.spa.widget.preference.SwitchPreferenceModel
+import com.android.settingslib.spa.widget.scaffold.RegularScaffold
+import com.android.settingslib.spa.widget.ui.Category
 import com.libremobileos.sidebar.R
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SidebarCustomizationSettingsPage(
     sharedPrefs: SharedPreferences,
     onBack: () -> Unit = {},
     onSettingChanged: () -> Unit = {}
 ) {
-    var transparency by remember { mutableStateOf(sharedPrefs.getFloat("slider_transparency", 0.80f)) }
-    var sliderLength by remember { mutableStateOf(sharedPrefs.getInt("slider_length", 200)) }
-    var sliderWidth by remember { mutableStateOf(sharedPrefs.getInt("slider_width", 100)) }
-    var position by remember { mutableStateOf(sharedPrefs.getInt("sideline_position_x", 1)) }
-    var columnCount by remember { mutableStateOf(sharedPrefs.getInt("sidebar_columns", 1)) }
-    var iconSize by remember { mutableStateOf(sharedPrefs.getInt("sidebar_icon_size", 40)) }
-    var iconPadding by remember { mutableStateOf(sharedPrefs.getInt("sidebar_icon_padding", 7)) }
-    var columnSpacing by remember { mutableStateOf(sharedPrefs.getInt("sidebar_column_spacing", 4)) }
-    var cornerRadius by remember { mutableStateOf(sharedPrefs.getFloat("sidebar_corner_radius", 24f)) }
-    var backgroundTransparency by remember { mutableStateOf(sharedPrefs.getFloat("sidebar_background_transparency", 0.80f)) }
-    var showShadow by remember { mutableStateOf(sharedPrefs.getBoolean("sidebar_show_shadow", true)) }
-    var tapToOpen by remember { mutableStateOf(sharedPrefs.getBoolean("sidebar_tap_to_open", false)) }
-    var swipeToOpen by remember { mutableStateOf(sharedPrefs.getBoolean("sidebar_swipe_to_open", true)) }
-    var hideOnGameSpace by remember { mutableStateOf(sharedPrefs.getBoolean("sidebar_hide_on_gamespace", false)) }
+    // The sliders keep their own position, so a reset composes the rows anew.
+    var resets by remember { mutableIntStateOf(0) }
 
     CompositionLocalProvider(LocalNavController provides remember {
         object : NavControllerWrapper {
@@ -55,451 +43,272 @@ fun SidebarCustomizationSettingsPage(
             override fun navigateBack() { onBack() }
         }
     }) {
-        SettingsScaffold(
+        RegularScaffold(
             title = stringResource(R.string.sidebar_customization_title)
-        ) { paddingValues ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 16.dp)
-            ) {
-                // Slider Settings Section
-                item {
-                    Card(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp, bottom = 16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.sidebar_section_slider),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(bottom = 16.dp)
-                            )
-                            
-                            // Transparency
-                            Text(text = stringResource(R.string.sidebar_transparency_value, transparency))
-                            Slider(
-                                value = transparency,
-                                onValueChange = { 
-                                    transparency = it
-                                    sharedPrefs.edit().putFloat("slider_transparency", transparency).apply()
-                                    onSettingChanged()
-                                },
-                                valueRange = 0.1f..1.0f,
-                                steps = 8,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Slider Length
-                            Text(text = stringResource(R.string.sidebar_length_value, sliderLength))
-                            Slider(
-                                value = sliderLength.toFloat(),
-                                onValueChange = { 
-                                    sliderLength = it.toInt()
-                                    sharedPrefs.edit().putInt("slider_length", sliderLength).apply()
-                                    onSettingChanged()
-                                },
-                                valueRange = 100f..500f,
-                                steps = 19,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Slider Width
-                            Text(text = stringResource(R.string.sidebar_width_value, sliderWidth))
-                            Slider(
-                                value = sliderWidth.toFloat(),
-                                onValueChange = { 
-                                    sliderWidth = it.toInt()
-                                    sharedPrefs.edit().putInt("slider_width", sliderWidth).apply()
-                                    onSettingChanged()
-                                },
-                                valueRange = 20f..200f,
-                                steps = 17,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Position
-                            Text(
-                                text = stringResource(R.string.sidebar_position_label),
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                            ConnectedChoiceRow(
-                                options = listOf(
-                                    stringResource(R.string.sidebar_left),
-                                    stringResource(R.string.sidebar_right)
-                                ),
-                                selectedIndex = if (position == -1) 0 else 1,
-                                onSelect = { index ->
-                                    position = if (index == 0) -1 else 1
-                                    sharedPrefs.edit().putInt("sideline_position_x", position).apply()
-                                    onSettingChanged()
-                                }
-                            )
-                        }
+        ) {
+            key(resets) {
+                SidebarCustomizationRows(sharedPrefs, onSettingChanged)
+            }
+            Category {
+                Preference(object : PreferenceModel {
+                    override val title = stringResource(R.string.sidebar_reset_defaults)
+                    override val onClick = {
+                        sharedPrefs.edit()
+                            .putFloat("slider_transparency", 0.80f)
+                            .putInt("slider_length", 200)
+                            .putInt("slider_width", 100)
+                            .putInt("sideline_position_x", 1)
+                            .putInt("sidebar_columns", 1)
+                            .putInt("sidebar_icon_size", 40)
+                            .putInt("sidebar_icon_padding", 7)
+                            .putInt("sidebar_column_spacing", 4)
+                            .putFloat("sidebar_corner_radius", 24f)
+                            .putFloat("sidebar_background_transparency", 0.80f)
+                            .putBoolean("sidebar_show_shadow", true)
+                            .putBoolean("sidebar_tap_to_open", false)
+                            .putBoolean("sidebar_swipe_to_open", true)
+                            .putBoolean("sidebar_hide_on_gamespace", false)
+                            .apply()
+                        resets++
+                        onSettingChanged()
                     }
-                }
-
-                // Layout Settings Section
-                item {
-                    Card(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.sidebar_section_layout),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(bottom = 16.dp)
-                            )
-                            
-                            // Column Count
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.sidebar_columns_value, columnCount, columnCount
-                                ),
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-
-                            ConnectedChoiceRow(
-                                options = (1..3).map {
-                                    pluralStringResource(R.plurals.sidebar_columns_value, it, it)
-                                },
-                                selectedIndex = columnCount - 1,
-                                onSelect = { index ->
-                                    columnCount = index + 1
-                                    sharedPrefs.edit().putInt("sidebar_columns", columnCount).apply()
-                                    onSettingChanged()
-                                }
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Icon Size
-                            Text(text = stringResource(R.string.sidebar_icon_size_value, iconSize))
-                            Slider(
-                                value = iconSize.toFloat(),
-                                onValueChange = { 
-                                    iconSize = it.toInt()
-                                    sharedPrefs.edit().putInt("sidebar_icon_size", iconSize).apply()
-                                    onSettingChanged()
-                                },
-                                valueRange = 30f..80f,
-                                steps = 9,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Icon Padding
-                            Text(text = stringResource(R.string.sidebar_icon_padding_value, iconPadding))
-                            Text(
-                                text = stringResource(R.string.sidebar_icon_padding_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 4.dp)
-                            )
-                            Slider(
-                                value = iconPadding.toFloat(),
-                                onValueChange = { 
-                                    iconPadding = it.toInt()
-                                    sharedPrefs.edit().putInt("sidebar_icon_padding", iconPadding).apply()
-                                    onSettingChanged()
-                                },
-                                valueRange = 4f..20f,
-                                steps = 15,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Column Spacing
-                            if (columnCount > 1) {
-                                Text(text = stringResource(R.string.sidebar_column_spacing_value, columnSpacing))
-                                Text(
-                                    text = stringResource(R.string.sidebar_column_spacing_summary),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 4.dp)
-                                )
-                                Slider(
-                                    value = columnSpacing.toFloat(),
-                                    onValueChange = { 
-                                        columnSpacing = it.toInt()
-                                        sharedPrefs.edit().putInt("sidebar_column_spacing", columnSpacing).apply()
-                                        onSettingChanged()
-                                    },
-                                    valueRange = 1f..12f,
-                                    steps = 10,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Corner Radius
-                            Text(text = stringResource(R.string.sidebar_corner_radius_value, cornerRadius.toInt()))
-                            Slider(
-                                value = cornerRadius,
-                                onValueChange = { 
-                                    cornerRadius = it
-                                    sharedPrefs.edit().putFloat("sidebar_corner_radius", cornerRadius).apply()
-                                    onSettingChanged()
-                                },
-                                valueRange = 0f..32f,
-                                steps = 15,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Background Transparency
-                            Text(text = stringResource(R.string.sidebar_bg_transparency_value, backgroundTransparency))
-                            Slider(
-                                value = backgroundTransparency,
-                                onValueChange = { 
-                                    backgroundTransparency = it
-                                    sharedPrefs.edit().putFloat("sidebar_background_transparency", backgroundTransparency).apply()
-                                    onSettingChanged()
-                                },
-                                valueRange = 0.1f..1.0f,
-                                steps = 8,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
-                // Visual Effects Section
-                item {
-                    Card(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.sidebar_section_visual),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(bottom = 16.dp)
-                            )
-                            
-                            // Shadow Toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Switch(
-                                    checked = showShadow,
-                                    onCheckedChange = { 
-                                        showShadow = it
-                                        sharedPrefs.edit().putBoolean("sidebar_show_shadow", showShadow).apply()
-                                        onSettingChanged()
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(text = stringResource(R.string.sidebar_drop_shadow_title))
-                                    Text(
-                                        text = stringResource(R.string.sidebar_drop_shadow_summary),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Miscellaneous Section
-                item {
-                    Card(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.sidebar_section_miscellaneous),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(bottom = 16.dp)
-                            )
-                            
-                            // Tap to Open Toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Switch(
-                                    checked = tapToOpen,
-                                    onCheckedChange = { 
-                                        tapToOpen = it
-                                        sharedPrefs.edit().putBoolean("sidebar_tap_to_open", tapToOpen).apply()
-                                        onSettingChanged()
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(text = stringResource(R.string.sidebar_tap_to_open_title))
-                                    Text(
-                                        text = stringResource(R.string.sidebar_tap_to_open_summary),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Swipe to Open Toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Switch(
-                                    checked = swipeToOpen,
-                                    onCheckedChange = { 
-                                        swipeToOpen = it
-                                        sharedPrefs.edit().putBoolean("sidebar_swipe_to_open", swipeToOpen).apply()
-                                        onSettingChanged()
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(text = stringResource(R.string.sidebar_swipe_to_open_title))
-                                    Text(
-                                        text = stringResource(R.string.sidebar_swipe_to_open_summary),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Hide on GameSpace Toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Switch(
-                                    checked = hideOnGameSpace,
-                                    onCheckedChange = { 
-                                        hideOnGameSpace = it
-                                        sharedPrefs.edit().putBoolean("sidebar_hide_on_gamespace", hideOnGameSpace).apply()
-                                        onSettingChanged()
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(text = stringResource(R.string.sidebar_hide_on_gamespace_title))
-                                    Text(
-                                        text = stringResource(R.string.sidebar_hide_on_gamespace_summary),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Reset Button
-                item {
-                    OutlinedButton(
-                        onClick = {
-                            // Reset to defaults
-                            transparency = 0.80f
-                            sliderLength = 200
-                            sliderWidth = 100
-                            position = 1
-                            columnCount = 1
-                            iconSize = 40
-                            iconPadding = 7
-                            columnSpacing = 4
-                            cornerRadius = 24f
-                            backgroundTransparency = 0.80f
-                            showShadow = true
-                            tapToOpen = false
-                            swipeToOpen = true
-                            hideOnGameSpace = false
-                            
-                            sharedPrefs.edit()
-                                .putFloat("slider_transparency", transparency)
-                                .putInt("slider_length", sliderLength)
-                                .putInt("slider_width", sliderWidth)
-                                .putInt("sideline_position_x", position)
-                                .putInt("sidebar_columns", columnCount)
-                                .putInt("sidebar_icon_size", iconSize)
-                                .putInt("sidebar_icon_padding", iconPadding)
-                                .putInt("sidebar_column_spacing", columnSpacing)
-                                .putFloat("sidebar_corner_radius", cornerRadius)
-                                .putFloat("sidebar_background_transparency", backgroundTransparency)
-                                .putBoolean("sidebar_show_shadow", showShadow)
-                                .putBoolean("sidebar_tap_to_open", tapToOpen)
-                                .putBoolean("sidebar_swipe_to_open", swipeToOpen)
-                                .putBoolean("sidebar_hide_on_gamespace", hideOnGameSpace)
-                                .apply()
-                            onSettingChanged()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp, bottom = 32.dp)
-                    ) {
-                        Text(stringResource(R.string.sidebar_reset_defaults))
-                    }
-                }
+                })
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ConnectedChoiceRow(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit
+private fun SidebarCustomizationRows(
+    sharedPrefs: SharedPreferences,
+    onSettingChanged: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-    ) {
-        options.forEachIndexed { index, label ->
-            ToggleButton(
-                checked = selectedIndex == index,
-                onCheckedChange = { onSelect(index) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton }
-            ) {
-                Text(text = label, maxLines = 1)
-            }
+    // Transparencies are kept in tenths, the steps their sliders take.
+    var transparency by remember {
+        mutableIntStateOf((sharedPrefs.getFloat("slider_transparency", 0.80f) * 10).roundToInt())
+    }
+    var sliderLength by remember { mutableIntStateOf(sharedPrefs.getInt("slider_length", 200)) }
+    var sliderWidth by remember { mutableIntStateOf(sharedPrefs.getInt("slider_width", 100)) }
+    var position by remember { mutableIntStateOf(sharedPrefs.getInt("sideline_position_x", 1)) }
+    var columnCount by remember { mutableIntStateOf(sharedPrefs.getInt("sidebar_columns", 1)) }
+    var iconSize by remember { mutableIntStateOf(sharedPrefs.getInt("sidebar_icon_size", 40)) }
+    var iconPadding by remember { mutableIntStateOf(sharedPrefs.getInt("sidebar_icon_padding", 7)) }
+    var columnSpacing by remember {
+        mutableIntStateOf(sharedPrefs.getInt("sidebar_column_spacing", 4))
+    }
+    var cornerRadius by remember {
+        mutableIntStateOf(sharedPrefs.getFloat("sidebar_corner_radius", 24f).roundToInt())
+    }
+    var backgroundTransparency by remember {
+        mutableIntStateOf(
+            (sharedPrefs.getFloat("sidebar_background_transparency", 0.80f) * 10).roundToInt()
+        )
+    }
+    var showShadow by remember {
+        mutableStateOf(sharedPrefs.getBoolean("sidebar_show_shadow", true))
+    }
+    var tapToOpen by remember {
+        mutableStateOf(sharedPrefs.getBoolean("sidebar_tap_to_open", false))
+    }
+    var swipeToOpen by remember {
+        mutableStateOf(sharedPrefs.getBoolean("sidebar_swipe_to_open", true))
+    }
+    var hideOnGameSpace by remember {
+        mutableStateOf(sharedPrefs.getBoolean("sidebar_hide_on_gamespace", false))
+    }
+
+    fun save(write: SharedPreferences.Editor.() -> Unit) {
+        sharedPrefs.edit().apply(write).apply()
+        onSettingChanged()
+    }
+
+    Category(title = stringResource(R.string.sidebar_section_slider)) {
+        StepSlider(
+            label = stringResource(R.string.sidebar_transparency_value, transparency / 10f),
+            value = transparency,
+            range = 1..10
+        ) {
+            transparency = it
+            save { putFloat("slider_transparency", it / 10f) }
+        }
+        StepSlider(
+            label = stringResource(R.string.sidebar_length_value, sliderLength),
+            value = sliderLength,
+            range = 100..500,
+            step = 20
+        ) {
+            sliderLength = it
+            save { putInt("slider_length", it) }
+        }
+        StepSlider(
+            label = stringResource(R.string.sidebar_width_value, sliderWidth),
+            value = sliderWidth,
+            range = 20..200,
+            step = 10
+        ) {
+            sliderWidth = it
+            save { putInt("slider_width", it) }
+        }
+        Choice(
+            label = stringResource(R.string.sidebar_position_label),
+            choices = listOf(
+                ListPreferenceOption(id = -1, text = stringResource(R.string.sidebar_left)),
+                ListPreferenceOption(id = 1, text = stringResource(R.string.sidebar_right))
+            ),
+            selected = if (position == -1) -1 else 1
+        ) {
+            position = it
+            save { putInt("sideline_position_x", it) }
         }
     }
+
+    Category(title = stringResource(R.string.sidebar_section_layout)) {
+        Choice(
+            label = stringResource(R.string.sidebar_columns_title),
+            choices = (1..3).map {
+                ListPreferenceOption(
+                    id = it,
+                    text = pluralStringResource(R.plurals.sidebar_columns_value, it, it)
+                )
+            },
+            selected = columnCount.coerceIn(1, 3)
+        ) {
+            columnCount = it
+            save { putInt("sidebar_columns", it) }
+        }
+        StepSlider(
+            label = stringResource(R.string.sidebar_icon_size_value, iconSize),
+            value = iconSize,
+            range = 30..80,
+            step = 5
+        ) {
+            iconSize = it
+            save { putInt("sidebar_icon_size", it) }
+        }
+        StepSlider(
+            label = stringResource(R.string.sidebar_icon_padding_value, iconPadding),
+            value = iconPadding,
+            range = 4..20
+        ) {
+            iconPadding = it
+            save { putInt("sidebar_icon_padding", it) }
+        }
+        StepSlider(
+            label = stringResource(R.string.sidebar_column_spacing_value, columnSpacing),
+            value = columnSpacing,
+            range = 1..12
+        ) {
+            columnSpacing = it
+            save { putInt("sidebar_column_spacing", it) }
+        }
+        StepSlider(
+            label = stringResource(R.string.sidebar_corner_radius_value, cornerRadius),
+            value = cornerRadius,
+            range = 0..32,
+            step = 2
+        ) {
+            cornerRadius = it
+            save { putFloat("sidebar_corner_radius", it.toFloat()) }
+        }
+        StepSlider(
+            label = stringResource(
+                R.string.sidebar_bg_transparency_value, backgroundTransparency / 10f
+            ),
+            value = backgroundTransparency,
+            range = 1..10
+        ) {
+            backgroundTransparency = it
+            save { putFloat("sidebar_background_transparency", it / 10f) }
+        }
+    }
+
+    Category(title = stringResource(R.string.sidebar_section_visual)) {
+        Toggle(
+            label = stringResource(R.string.sidebar_drop_shadow_title),
+            detail = stringResource(R.string.sidebar_drop_shadow_summary),
+            on = showShadow
+        ) {
+            showShadow = it
+            save { putBoolean("sidebar_show_shadow", it) }
+        }
+    }
+
+    Category(title = stringResource(R.string.sidebar_section_miscellaneous)) {
+        Toggle(
+            label = stringResource(R.string.sidebar_tap_to_open_title),
+            detail = stringResource(R.string.sidebar_tap_to_open_summary),
+            on = tapToOpen
+        ) {
+            tapToOpen = it
+            save { putBoolean("sidebar_tap_to_open", it) }
+        }
+        Toggle(
+            label = stringResource(R.string.sidebar_swipe_to_open_title),
+            detail = stringResource(R.string.sidebar_swipe_to_open_summary),
+            on = swipeToOpen
+        ) {
+            swipeToOpen = it
+            save { putBoolean("sidebar_swipe_to_open", it) }
+        }
+        Toggle(
+            label = stringResource(R.string.sidebar_hide_on_gamespace_title),
+            detail = stringResource(R.string.sidebar_hide_on_gamespace_summary),
+            on = hideOnGameSpace
+        ) {
+            hideOnGameSpace = it
+            save { putBoolean("sidebar_hide_on_gamespace", it) }
+        }
+    }
+}
+
+/** A slider across [range] whose positions are [step] apart; [range]'s ends are multiples of it. */
+@Composable
+private fun StepSlider(
+    label: String,
+    value: Int,
+    range: IntRange,
+    step: Int = 1,
+    onChange: (Int) -> Unit
+) {
+    SliderPreference(object : SliderPreferenceModel {
+        override val title = label
+        override val initValue = (value + step / 2) / step
+        override val valueRange = range.first / step..range.last / step
+        override val onValueChange: (Int) -> Unit = { onChange(it * step) }
+        override val showSteps = true
+    })
+}
+
+@Composable
+private fun Choice(
+    label: String,
+    choices: List<ListPreferenceOption>,
+    selected: Int,
+    onSelect: (Int) -> Unit
+) {
+    val selection = remember { mutableIntStateOf(selected) }
+    ListPreference(object : ListPreferenceModel {
+        override val title = label
+        override val options = choices
+        override val selectedId = selection
+        override val onIdSelected: (Int) -> Unit = {
+            selection.intValue = it
+            onSelect(it)
+        }
+    })
+}
+
+@Composable
+private fun Toggle(
+    label: String,
+    detail: String,
+    on: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    SwitchPreference(object : SwitchPreferenceModel {
+        override val title = label
+        override val summary = { detail }
+        override val checked = { on }
+        override val onCheckedChange = onChange
+    })
 }

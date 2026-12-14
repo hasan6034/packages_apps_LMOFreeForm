@@ -50,7 +50,7 @@
         <activity
             android:name=".ui.sidebar.SidebarPerAppConfigActivity"
             android:exported="false"
-            android:theme="@style/Theme.SidebarPerAppConfig"/>
+            android:theme="@style/Theme.SpaLib"/>
 
         <activity
             android:name=".ui.sidebar.SidebarCustomizationActivity"

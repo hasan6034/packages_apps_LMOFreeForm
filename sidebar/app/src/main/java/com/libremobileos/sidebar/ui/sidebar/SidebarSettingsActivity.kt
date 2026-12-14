@@ -4,8 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.view.WindowCompat
+import com.android.settingslib.spa.framework.theme.LocalPageBackdrop
 import com.android.settingslib.spa.framework.theme.SettingsTheme
+import com.libremobileos.sidebar.ui.theme.attachStylePage
 
 /**
  * @author KindBrave
@@ -17,10 +20,13 @@ class SidebarSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        val pageBackdrop = attachStylePage()
 
         setContent {
-            SettingsTheme {
-                SidebarSettingsPage(viewModel = viewModel)
+            CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
+                SettingsTheme {
+                    SidebarSettingsPage(viewModel = viewModel)
+                }
             }
         }
     }

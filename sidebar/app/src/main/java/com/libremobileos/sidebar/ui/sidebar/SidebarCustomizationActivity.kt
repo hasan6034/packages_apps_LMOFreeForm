@@ -10,26 +10,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import com.android.settingslib.spa.framework.theme.LocalPageBackdrop
+import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.libremobileos.sidebar.app.SidebarApplication
-import com.libremobileos.sidebar.ui.theme.SidebarTheme
+import com.libremobileos.sidebar.ui.theme.attachStylePage
 
 class SidebarCustomizationActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        
+        val pageBackdrop = attachStylePage()
+
         val sharedPrefs = getSharedPreferences(SidebarApplication.CONFIG, Context.MODE_PRIVATE)
         
         setContent {
-            SidebarTheme {
-                SidebarCustomizationSettingsPage(
-                    sharedPrefs = sharedPrefs,
-                    onBack = { finish() },
-                    onSettingChanged = {
-                        // Handle setting changes if needed beyond SharedPreferences
-                    }
-                )
+            CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
+                SettingsTheme {
+                    SidebarCustomizationSettingsPage(
+                        sharedPrefs = sharedPrefs,
+                        onBack = { finish() },
+                        onSettingChanged = {
+                            // Handle setting changes if needed beyond SharedPreferences
+                        }
+                    )
+                }
             }
         }
     }

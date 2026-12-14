@@ -10,17 +10,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.libremobileos.sidebar.ui.theme.SidebarTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import com.android.settingslib.spa.framework.theme.LocalPageBackdrop
+import com.android.settingslib.spa.framework.theme.SettingsTheme
+import com.libremobileos.sidebar.ui.theme.attachStylePage
 
 class SidebarPerAppConfigActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        
+        val pageBackdrop = attachStylePage()
+
         setContent {
-            SidebarTheme {
-                SidebarPerAppConfigScreen()
+            CompositionLocalProvider(LocalPageBackdrop provides pageBackdrop) {
+                SettingsTheme {
+                    SidebarPerAppConfigScreen(onBack = { finish() })
+                }
             }
         }
     }
