@@ -7,6 +7,7 @@ package com.libremobileos.freeform.server.ui
 
 import android.annotation.SuppressLint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.util.Slog
 import android.view.Gravity
 import android.view.MotionEvent
@@ -21,8 +22,8 @@ import com.libremobileos.freeform.server.util.dpToPx
 import kotlin.math.max
 
 /**
- * The menu of the app chip in the window header. It is shown in a full screen window, so a tap
- * outside the menu only dismisses it.
+ * The menu of the three dots. It is shown in a full screen window, so a tap outside the menu only
+ * dismisses it.
  * Called in system handler
  */
 class FreeformMenu(
@@ -53,7 +54,7 @@ class FreeformMenu(
     companion object {
         private const val TAG = "LMOFreeform/FreeformMenu"
         private const val MENU_LAYOUT = "view_freeform_menu"
-        private const val MENU_GAP_DP = 4
+        private const val MENU_TOP_DP = 26
         private const val ENTER_SCALE = 0.8f
         private const val ENTER_ALPHA_DURATION_MS = 100L
         private const val EXIT_DURATION_MS = 100L
@@ -63,28 +64,20 @@ class FreeformMenu(
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    fun show(anchor: View) {
+    fun show(card: Rect) {
         if (scrim != null) return
         val menu = resourceHolder.getLayout(MENU_LAYOUT) ?: return
-        val pin = resourceHolder.getLayoutChildViewByTag<View>(menu, "menuPin")
-        val maximize = resourceHolder.getLayoutChildViewByTag<View>(menu, "menuMaximize")
-        val screenshot = resourceHolder.getLayoutChildViewByTag<View>(menu, "menuScreenshot")
-        val appInfo = resourceHolder.getLayoutChildViewByTag<View>(menu, "menuAppInfo")
-        val restart = resourceHolder.getLayoutChildViewByTag<View>(menu, "menuRestart")
-        val forceClose = resourceHolder.getLayoutChildViewByTag<View>(menu, "menuForceClose")
-        if (pin == null || maximize == null || screenshot == null || appInfo == null ||
-                restart == null || forceClose == null) return
-        pin.setOnClickListener { onItemClick { handleHangUp() } }
-        maximize.setOnClickListener { onItemClick { maximize() } }
-        if (window.canTakeScreenshot()) {
-            screenshot.setOnClickListener { onItemClick { takeScreenshot() } }
-        } else {
-            screenshot.visibility = View.GONE
-        }
-        appInfo.setOnClickListener { onItemClick { openAppInfo() } }
-        if (window.canRestartApp()) restart.setOnClickListener { onItemClick { restartApp() } }
-        else restart.visibility = View.GONE
-        forceClose.setOnClickListener { onItemClick { forceCloseApp() } }
+        fun item(tag: String, action: FreeformWindow.() -> Unit) =
+            resourceHolder.getLayoutChildViewByTag<View>(menu, tag)
+                ?.also { it.setOnClickListener { onItemClick(action) } }
+        item("menuMaximize") { maximize() }
+        item("menuMini") { toggleMini() }
+        item("menuClose") { close() }
+        val screenshot = item("menuScreenshot") { takeScreenshot() }
+        if (!window.canTakeScreenshot()) screenshot?.visibility = View.GONE
+        item("menuAppInfo") { openAppInfo() }
+        val restart = item("menuRestart") { restartApp() }
+        if (!window.canRestartApp()) restart?.visibility = View.GONE
         // Taps on the shadow around the menu must not dismiss it.
         menu.isClickable = true
         menu.alpha = 0f
@@ -102,7 +95,7 @@ class FreeformMenu(
             return
         }
         scrim = root
-        root.post { place(root, menu, anchor) }
+        root.post { place(root, menu, card) }
     }
 
     fun dismiss(animate: Boolean = true) {
@@ -132,27 +125,15 @@ class FreeformMenu(
             .onFailure { Slog.w(TAG, "removeView failed: $it") }
     }
 
-    /** Puts the menu below the anchor, or above it when there is no room below. */
-    private fun place(root: View, menu: View, anchor: View) {
+    /** Puts the menu below the dots of the window at [card]. */
+    private fun place(root: View, menu: View, card: Rect) {
         if (scrim !== root) return
-        if (!anchor.isAttachedToWindow) {
-            dismiss(false)
-            return
-        }
-        val rootLocation = IntArray(2).also { root.getLocationOnScreen(it) }
-        val anchorLocation = IntArray(2).also { anchor.getLocationOnScreen(it) }
-        val anchorX = (anchorLocation[0] - rootLocation[0]).toFloat()
-        val anchorY = (anchorLocation[1] - rootLocation[1]).toFloat()
-        val gap = MENU_GAP_DP.dpToPx(window.context)
-        val below = anchorY + anchor.height + gap - menu.paddingTop
-        val above = anchorY - gap - menu.height + menu.paddingBottom
-        val showBelow = below + menu.height <= root.height || above < 0
-        menu.x = (anchorX - menu.paddingLeft)
+        val top = MENU_TOP_DP.dpToPx(window.context) + card.top - menu.paddingTop
+        menu.x = (card.exactCenterX() - menu.width / 2f)
             .coerceIn(0f, max(0f, (root.width - menu.width).toFloat()))
-        menu.y = if (showBelow) below else above
-        menu.pivotX = (anchorX + anchor.width / 2f - menu.x).coerceIn(0f, menu.width.toFloat())
-        menu.pivotY = if (showBelow) menu.paddingTop.toFloat()
-            else (menu.height - menu.paddingBottom).toFloat()
+        menu.y = top.coerceIn(0f, max(0f, (root.height - menu.height).toFloat()))
+        menu.pivotX = (card.exactCenterX() - menu.x).coerceIn(0f, menu.width.toFloat())
+        menu.pivotY = menu.paddingTop.toFloat()
 
         menu.scaleX = ENTER_SCALE
         menu.scaleY = ENTER_SCALE

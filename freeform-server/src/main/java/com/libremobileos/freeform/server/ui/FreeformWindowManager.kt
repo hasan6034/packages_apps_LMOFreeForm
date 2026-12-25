@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.os.Handler
 import com.libremobileos.freeform.server.Debug.dlog
+import com.libremobileos.freeform.server.IslandWindows
 
 object FreeformWindowManager {
     private const val TAG = "FreeformWindowManager"
@@ -23,11 +24,11 @@ object FreeformWindowManager {
     fun addWindow(
         handler: Handler, context: Context,
         packageName: String, activityName: String, userId: Int, taskId: Int,
-        pendingIntent: PendingIntent?, width: Int, height: Int, densityDpi: Int,
+        pendingIntent: PendingIntent?, densityDpi: Int, fromIsland: Boolean = false,
     ) {
         val appConfig = AppConfig(packageName, activityName, pendingIntent, userId, taskId)
-        val freeformConfig = FreeformConfig(width, height, densityDpi)
-        val window = FreeformWindow(handler, context, appConfig, freeformConfig)
+        val freeformConfig = FreeformConfig(densityDpi)
+        val window = FreeformWindow(handler, context, appConfig, freeformConfig, fromIsland)
         dlog(TAG, "addWindow: $packageName/$activityName, freeformId=${window.getFreeformId()}" +
                 ", existing freeformWindows=$freeformWindows")
         freeformWindows[window.getFreeformId()]?.let { oldWindow ->
@@ -36,8 +37,24 @@ object FreeformWindowManager {
         }
         freeformWindows[window.getFreeformId()] = window
         windowOrder.add(window)
-        updateActiveWindow()
+        tellIsland()
     }
+
+    @Synchronized
+    fun findWindow(packageName: String): FreeformWindow? =
+        windowOrder.lastOrNull { it.packageName == packageName && it.isOpen }
+
+    @Synchronized
+    fun openPackages(): Set<String> =
+        windowOrder.filter { it.isOpen }.mapTo(LinkedHashSet()) { it.packageName }
+
+    /** [window] is still on screen, but on its way out. */
+    @Synchronized
+    fun onClosing(window: FreeformWindow) {
+        if (window in windowOrder) tellIsland()
+    }
+
+    private fun tellIsland() = IslandWindows.onWindowsChanged(openPackages())
 
     /** Hides all windows while recents is shown, as they would cover it otherwise. */
     @JvmStatic
@@ -64,23 +81,21 @@ object FreeformWindowManager {
         if (index < 0 || index == windowOrder.lastIndex) return false
         windowOrder.removeAt(index)
         windowOrder.add(window)
-        updateActiveWindow()
         return true
-    }
-
-    private fun updateActiveWindow() {
-        windowOrder.forEachIndexed { i, window -> window.setActive(i == windowOrder.lastIndex) }
     }
 
     /**
      * @param freeformId packageName,activityName,userId
      */
     @JvmStatic
-    @JvmOverloads
     @Synchronized
-    fun removeWindow(freeformId: String, close: Boolean = false) {
-        val removedWindow = freeformWindows.remove(freeformId) ?: return
-        if (windowOrder.remove(removedWindow)) updateActiveWindow()
-        if (close) removedWindow.close()
+    fun closeWindow(freeformId: String) {
+        freeformWindows[freeformId]?.close()
+    }
+
+    @Synchronized
+    fun removeWindow(window: FreeformWindow) {
+        freeformWindows.remove(window.getFreeformId(), window)
+        if (windowOrder.remove(window)) tellIsland()
     }
 }

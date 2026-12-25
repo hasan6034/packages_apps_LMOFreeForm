@@ -28,6 +28,9 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
     // Unique id prefix for freeform displays.
     public static final String UNIQUE_ID_PREFIX = "lmo-freeform:";
 
+    /** The only one, for the freeform server. */
+    private static volatile LMOFreeformDisplayAdapter sInstance;
+
     private final ArrayMap<IBinder, FreeformDisplayDevice> mFreeformDisplayDevices =
             new ArrayMap<>();
 
@@ -48,6 +51,7 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
         mHandler = handler;
         mUiHandler = uiHandler;
         mLogicalDisplayMapper = logicalDisplayMapper;
+        sInstance = this;
     }
 
     @Override
@@ -123,6 +127,26 @@ public class LMOFreeformDisplayAdapter extends DisplayAdapter {
                 Slog.i(TAG, "resize freeform display: " + appToken + " " + width + " " + height + " " + densityDpi);
             }
         }
+    }
+
+    /**
+     * Takes the surface away from the display, which keeps the last frame on it, or gives it back.
+     * Nothing draws there any more once this returns. The frames cannot be held back in the
+     * consumer instead: SurfaceFlinger would wait for a buffer only it can free.
+     */
+    public static void setFreeformFrozen(IBinder appToken, boolean frozen) {
+        final LMOFreeformDisplayAdapter adapter = sInstance;
+        if (adapter != null) adapter.setFrozen(appToken, frozen);
+    }
+
+    private void setFrozen(IBinder appToken, boolean frozen) {
+        final SurfaceControl.Transaction t = new SurfaceControl.Transaction();
+        synchronized (getSyncRoot()) {
+            FreeformDisplayDevice device = mFreeformDisplayDevices.get(appToken);
+            if (device == null) return;
+            device.setSurfaceLocked(t, frozen ? null : device.mSurface);
+        }
+        t.apply(true /* sync */);
     }
 
     public void releaseFreeform(IBinder appToken) {

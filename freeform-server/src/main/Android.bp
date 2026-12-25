@@ -19,7 +19,7 @@ filegroup {
     srcs: [
         "java/com/android/server/display/LMOFreeformDisplayAdapter.java",
         "java/com/android/server/wm/LMOFreeformImeHelper.java",
-        "java/com/android/server/wm/LMOFreeformWindowAnimator.java",
+        "java/com/android/server/wm/LMOFreeformWindows.java",
     ],
     visibility: ["//frameworks/base/services/core"],
 }
@@ -30,5 +30,6 @@ java_library_static {
     srcs: [
         "java/com/libremobileos/**/*.java",
         "java/com/libremobileos/**/*.kt",
-    ]
+        ":lmofreeform_island_aidl",
+    ],
 }

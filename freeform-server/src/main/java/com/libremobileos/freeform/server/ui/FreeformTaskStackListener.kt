@@ -6,8 +6,6 @@ import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.view.Display
 import com.libremobileos.freeform.server.Debug.dlog
-import kotlin.math.max
-import kotlin.math.min
 
 class FreeformTaskStackListener(
     private val displayId: Int,
@@ -103,17 +101,7 @@ class FreeformTaskStackListener(
         dlog(TAG, "onActivityRequestedOrientationChanged: $requestedOrientation landscape=$landscape")
         window.postOnHandler {
             if (this@FreeformTaskStackListener.taskId != taskId) return@postOnHandler
-            freeformConfig.apply {
-                val longer = max(width, height)
-                val shorter = min(width, height)
-                val pinnedLonger = max(hangUpWidth, hangUpHeight)
-                val pinnedShorter = min(hangUpWidth, hangUpHeight)
-                width = if (landscape) longer else shorter
-                height = if (landscape) shorter else longer
-                hangUpWidth = if (landscape) pinnedLonger else pinnedShorter
-                hangUpHeight = if (landscape) pinnedShorter else pinnedLonger
-            }
-            changeOrientation()
+            onAppOrientation(landscape)
         }
     }
 
@@ -139,10 +127,7 @@ class FreeformTaskStackListener(
     override fun onTaskDisplayChanged(taskId: Int, newDisplayId: Int) {
         if (taskId == this.taskId && newDisplayId == Display.DEFAULT_DISPLAY) {
             window.postOnHandler {
-                destroy(
-                    "onTaskDisplayChanged: $taskId to main display",
-                    delayDisplayRelease = true,
-                )
+                onMovedToDefaultDisplay()
             }
         } else if (newDisplayId == displayId) {
             this.taskId = taskId

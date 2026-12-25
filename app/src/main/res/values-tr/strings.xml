@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maximize">Tam ekran</string>
+    <string name="freeform_mini">Küçült</string>
+    <string name="close">Kapat</string>
+    <string name="freeform_screenshot">Ekran görseli</string>
+    <string name="freeform_app_info">Bilgi</string>
+    <string name="freeform_restart_app">Yenile</string>
+</resources>

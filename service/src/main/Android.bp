@@ -19,3 +19,11 @@ filegroup {
     srcs: ["aidl/**/*.aidl"],
     path: "aidl",
 }
+
+// Between the freeform service and the Dynamic Bar of SystemUI. Built into both of them, and not
+// into the framework like the above.
+filegroup {
+    name: "lmofreeform_island_aidl",
+    srcs: ["aidl-island/**/*.aidl"],
+    path: "aidl-island",
+}

@@ -22,6 +22,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import com.android.server.display.LMOFreeformDisplayAdapter
 import com.libremobileos.freeform.ILMOFreeformDisplayCallback
 import com.libremobileos.freeform.server.Debug.dlog
 import com.libremobileos.freeform.server.ui.AppConfig
@@ -90,7 +91,10 @@ object LMOFreeformServiceHolder {
                 null,
                 null,
                 null,
-                displayOptions(displayId).toBundle(),
+                // Opened by the user, but sent by the system: without its consent this counts as
+                // the app starting itself from the background.
+                displayOptions(displayId).setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS).toBundle(),
             )
             ActivityManager.isStartResultSuccessful(result)
         } catch (e: RemoteException) {
@@ -121,6 +125,11 @@ object LMOFreeformServiceHolder {
 
     fun resizeFreeform(token: IBinder, width: Int, height: Int, density: Int) {
         lmoFreeformUIService?.resizeFreeform(token, width, height, density)
+    }
+
+    /** Keeps the last frame of the display on screen, or lets it draw again. Takes a frame. */
+    fun setFreeformFrozen(token: IBinder, frozen: Boolean) {
+        LMOFreeformDisplayAdapter.setFreeformFrozen(token, frozen)
     }
 
     fun releaseFreeform(token: IBinder) {

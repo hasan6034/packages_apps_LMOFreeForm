@@ -1,39 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     SPDX-FileCopyrightText: crDroid Android Project
+     SPDX-FileCopyrightText: 2026 AlphaDroid
      SPDX-License-Identifier: Apache-2.0
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:clipToPadding="false"
     android:padding="@dimen/menu_shadow_inset">
 
-    <androidx.cardview.widget.CardView
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:cardBackgroundColor="@color/color_surface"
-        app:cardCornerRadius="@dimen/menu_corner_radius"
-        app:cardElevation="@dimen/menu_elevation">
+        android:background="@drawable/menu_bg"
+        android:elevation="@dimen/menu_elevation"
+        android:orientation="vertical"
+        android:padding="5dp">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minWidth="@dimen/menu_min_width"
-            android:orientation="vertical"
-            android:padding="4dp">
-
-            <LinearLayout
-                android:tag="menuPin"
-                style="@style/MenuItem">
-                <ImageView
-                    style="@style/MenuItemIcon"
-                    android:src="@drawable/ic_pin" />
-                <TextView
-                    style="@style/MenuItemText"
-                    android:text="@string/freeform_pin" />
-            </LinearLayout>
+            android:orientation="horizontal">
 
             <LinearLayout
                 android:tag="menuMaximize"
@@ -47,6 +34,34 @@
             </LinearLayout>
 
             <LinearLayout
+                android:tag="menuMini"
+                style="@style/MenuItem">
+                <ImageView
+                    style="@style/MenuItemIcon"
+                    android:src="@drawable/ic_mini" />
+                <TextView
+                    style="@style/MenuItemText"
+                    android:text="@string/freeform_mini" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:tag="menuClose"
+                style="@style/MenuItem">
+                <ImageView
+                    style="@style/MenuItemIcon"
+                    android:src="@drawable/ic_close" />
+                <TextView
+                    style="@style/MenuItemText"
+                    android:text="@string/close" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <LinearLayout
                 android:tag="menuScreenshot"
                 style="@style/MenuItem">
                 <ImageView
@@ -56,14 +71,6 @@
                     style="@style/MenuItemText"
                     android:text="@string/freeform_screenshot" />
             </LinearLayout>
-
-            <!-- A plain View would take all the width offered and widen the menu. -->
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginHorizontal="12dp"
-                android:layout_marginVertical="4dp"
-                android:background="@color/color_surface_highest" />
 
             <LinearLayout
                 android:tag="menuAppInfo"
@@ -86,17 +93,6 @@
                     style="@style/MenuItemText"
                     android:text="@string/freeform_restart_app" />
             </LinearLayout>
-
-            <LinearLayout
-                android:tag="menuForceClose"
-                style="@style/MenuItem">
-                <ImageView
-                    style="@style/MenuItemIcon"
-                    android:src="@drawable/ic_force_close" />
-                <TextView
-                    style="@style/MenuItemText"
-                    android:text="@string/freeform_force_close" />
-            </LinearLayout>
         </LinearLayout>
-    </androidx.cardview.widget.CardView>
+    </LinearLayout>
 </FrameLayout>

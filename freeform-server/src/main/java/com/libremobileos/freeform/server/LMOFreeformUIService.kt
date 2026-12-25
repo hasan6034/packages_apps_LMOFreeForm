@@ -20,7 +20,6 @@ import com.android.server.ServiceThread
 import com.libremobileos.freeform.ILMOFreeformCloseAnimator
 import com.libremobileos.freeform.ILMOFreeformDisplayCallback
 import com.libremobileos.freeform.ILMOFreeformUIService
-import com.libremobileos.freeform.server.ui.FreeformCloseAnimation
 import com.libremobileos.freeform.server.ui.FreeformWindowManager
 
 class LMOFreeformUIService(
@@ -37,6 +36,7 @@ class LMOFreeformUIService(
 
     init {
         SystemServiceHolder.init()
+        setExtension(IslandWindows.binder(systemContext, handler))
         try {
             ServiceManager.addService(SERVICE_NAME, this)
             ServiceManager.initServiceCache(ArrayMap<String, IBinder>().apply {
@@ -56,13 +56,12 @@ class LMOFreeformUIService(
         Slog.d(TAG, "startAppInLMOFreeform: $packageName/$activityName, taskId=$taskId")
         FreeformWindowManager.addWindow(
             handler, systemContext,
-            packageName, activityName, userId, taskId, pendingIntent,
-            width, height, densityDpi)
+            packageName, activityName, userId, taskId, pendingIntent, densityDpi)
     }
 
     override fun removeFreeform(freeformId: String) {
         enforceSystemCaller()
-        FreeformWindowManager.removeWindow(freeformId, true /*close*/)
+        FreeformWindowManager.closeWindow(freeformId)
     }
 
     override fun createFreeformInUser(
@@ -89,9 +88,9 @@ class LMOFreeformUIService(
         displayManager.releaseFreeform(appToken)
     }
 
+    /** Windows close by themselves, into the Dynamic Bar if that has something of their app. */
     override fun setCloseAnimator(animator: ILMOFreeformCloseAnimator?) {
         systemContext.enforceCallingPermission(PERMISSION_START_FREEFORM, "setCloseAnimator")
-        FreeformCloseAnimation.setAnimator(animator)
     }
 
     override fun setRecentsVisible(visible: Boolean) {
