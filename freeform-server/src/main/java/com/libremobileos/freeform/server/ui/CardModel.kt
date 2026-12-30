@@ -232,7 +232,7 @@ class CardModel(
             return min(max(0f, wanted), min(now.width, now.height) / 2f)
         }
 
-    /** On its way over the screen, where the app itself already is. */
+    /** On its way to fill the screen, where the app itself already is. */
     private var isFilling = false
 
     /** Fading over the app itself: without the black behind it, which would darken both. */
@@ -243,12 +243,6 @@ class CardModel(
         val now = rect
         // Over the app itself it has to end up as large as that.
         return if (isFilling) now.width / width else max(now.width / width, now.height / height)
-    }
-
-    /** How much of the window shows, from the top: no more than its app covers. */
-    fun shownHeight(width: Float, height: Float): Float {
-        val now = rect
-        return if (isFilling) min(now.height, now.width / width * height) else now.height
     }
 
     /** The whole window's opacity. */
@@ -378,6 +372,8 @@ class CardModel(
     private var lastTime = 0L
     private var speedY = 0f
     private var isMoved = false
+    /** Whether a finger is moving it. */
+    val isHeld get() = held != Handle.NONE && isMoved
     private var toCorner = false
 
     fun handleAt(px: Float, py: Float): Handle {
@@ -423,7 +419,15 @@ class CardModel(
         val dx = px - downX
         val dy = py - downY
         if (!isMoved && hypot(dx, dy) < SLOP * d) return
-        isMoved = true
+        if (!isMoved) {
+            isMoved = true
+            if (held == Handle.RESIZE_LEFT || held == Handle.RESIZE_RIGHT) {
+                // From here on, not with a jump over the way it took to get moving.
+                downX = px
+                downY = py
+                return
+            }
+        }
         when (held) {
             Handle.DOTS -> {
                 follow(start.copy(left = start.left + dx, top = max(8 * d, start.top + dy)))
@@ -440,9 +444,10 @@ class CardModel(
                     (screenHeight - (TOP_MARGIN + BOTTOM_MARGIN) * d) / shape)
                 val largest = min(limit, max(start.width, short * MAX_WIDTH))
                 val smallest = min(largest, short * MIN_WIDTH * if (shape < 1f) 1.2f else 1f)
-                val width = (start.width + ((if (isRight) dx else -dx) + dy / shape) * 0.575f)
+                // The point of the corner's own path that is nearest to the finger.
+                val width = (start.width + ((if (isRight) dx else -dx) + dy * shape) / (1f + shape * shape))
                     .within(smallest, largest)
-                follow(CardRect(if (isRight) start.left else start.right - width, start.top, width, width * shape))
+                hold(CardRect(if (isRight) start.left else start.right - width, start.top, width, width * shape))
             }
             Handle.LINE -> {
                 val up = min(0f, dy)
@@ -505,6 +510,14 @@ class CardModel(
         rest()
     }
 
+    /** Right there, for the finger to feel the edge it holds. */
+    private fun hold(at: CardRect) {
+        x.snap(at.left)
+        y.snap(at.top)
+        w.snap(at.width)
+        h.snap(at.height)
+    }
+
     private fun follow(to: CardRect) = aim(to, r.value, 1600f, 1f)
 
     private fun rest() {
@@ -555,7 +568,7 @@ class CardModel(
 
     companion object {
         private const val SLOP = 6f
-        const val CORNER_REACH = 18f
+        const val CORNER_REACH = 24f
         const val LINE_HALF_WIDTH = 70f
         private const val LINE_INSIDE = 18f
         const val LINE_OUTSIDE = 16f

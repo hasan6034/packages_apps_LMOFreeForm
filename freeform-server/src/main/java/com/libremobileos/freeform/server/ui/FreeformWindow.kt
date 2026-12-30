@@ -186,6 +186,7 @@ class FreeformWindow(
         private const val CLOSE_TIMEOUT_MS = 2000L
         // How long an app gets to show up full screen before the window over it goes.
         private const val FULL_SCREEN_HANDOVER_MS = 300L
+        private const val BACKDROP_TIMEOUT_MS = 200L
         private const val FIRST_FRAME_TIMEOUT_MS = 2000L
         // A few frames for the window to be on screen.
         private const val SHOW_DELAY_MS = 50L
@@ -627,6 +628,10 @@ class FreeformWindow(
         dismissAppMenu()
         stage?.move { maximize() }
         workerHandler.post {
+            val screen = runCatching { stage?.captureBackdrop() }
+                .onFailure { Slog.w(TAG, "No backdrop: $it") }.getOrNull()
+            val color = veilColor()
+            handler.runWithScissors({ stage?.showBackdrop(screen, color) }, BACKDROP_TIMEOUT_MS)
             runCatching {
                 // The display is empty as soon as the app leaves.
                 LMOFreeformServiceHolder.setFreeformFrozen(this, true)
@@ -641,6 +646,7 @@ class FreeformWindow(
 
     private fun onMaximizeFailed() {
         isMaximizing = false
+        stage?.hideBackdrop()
         stage?.move { backToWindow() }
     }
 
@@ -649,7 +655,11 @@ class FreeformWindow(
      * Called in system handler
      */
     fun onMovedToDefaultDisplay() {
-        handler.postDelayed({ stage?.move { fadeOut() } }, if (isMaximizing) FULL_SCREEN_HANDOVER_MS else 0)
+        if (isMaximizing) freeformTaskStackListener?.taskId?.let { stage?.showFullScreenApp(it) }
+        handler.postDelayed({
+            stage?.hideBackdrop()
+            stage?.move { fadeOut() }
+        }, if (isMaximizing) FULL_SCREEN_HANDOVER_MS else 0)
         destroy("onTaskDisplayChanged: to main display", delayDisplayRelease = true)
     }
 

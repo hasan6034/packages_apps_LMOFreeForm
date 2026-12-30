@@ -7,6 +7,7 @@ package com.libremobileos.freeform.server.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Insets
 import android.graphics.Matrix
 import android.graphics.PixelFormat
@@ -69,6 +70,10 @@ class FreeformStage(
         .setCallsite("FreeformStage")
         .build()
     private var content: SurfaceControl? = null
+    /** The screen as it was behind the window, while the app takes its place there. */
+    private var backdrop: SurfaceControl? = null
+    /** The app where it is now, full screen, for the window to show as it grows. */
+    private var mirror: SurfaceControl? = null
     private var contentWidth = 1
     private var contentHeight = 1
 
@@ -160,13 +165,19 @@ class FreeformStage(
         // Not attached yet if it goes right after it came, but in the window manager all the same.
         runCatching { windowManager.removeViewImmediate(view) }
             .onFailure { Slog.w(TAG, "removeView failed: $it") }
-        SurfaceControl.Transaction().remove(card).apply()
+        val t = SurfaceControl.Transaction()
+        backdrop?.let { t.remove(it) }
+        mirror?.let { t.remove(it) }
+        backdrop = null
+        mirror = null
+        t.remove(card).apply()
     }
 
     override fun surfaceCreated(t: SurfaceControl.Transaction) {
         val parent = root?.surfaceControl ?: return
         // Below the overlay's own drawing.
         t.reparent(card, parent).setLayer(card, -1).show(card)
+        backdrop?.let { t.reparent(it, parent).setLayer(it, -2) }
         place(t)
     }
 
@@ -174,6 +185,42 @@ class FreeformStage(
 
     override fun surfaceDestroyed() {
         if (card.isValid) SurfaceControl.Transaction().reparent(card, null).apply()
+    }
+
+    /**
+     * Holds the screen behind the window as it looks now, so that the app does not show up there
+     * before the window has grown over it. Takes a moment: not for the thread that draws.
+     */
+    fun captureBackdrop(): SurfaceControl? = view.windowToken?.let { LMOFreeformWindows.captureBehind(it) }
+
+    /** Shows [screen] behind the window, which is now [color] where its app does not reach. */
+    fun showBackdrop(screen: SurfaceControl?, color: Int) {
+        val parent = root?.surfaceControl
+        val t = SurfaceControl.Transaction()
+        if (isReleased || parent == null || !parent.isValid) {
+            screen?.let { t.remove(it).apply() }
+            return
+        }
+        t.setColor(card, floatArrayOf(Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f))
+        if (screen != null) {
+            t.reparent(screen, parent).setLayer(screen, -2).show(screen)
+            backdrop = screen
+        }
+        t.apply()
+    }
+
+    fun hideBackdrop() {
+        backdrop?.let { SurfaceControl.Transaction().remove(it).apply() }
+        backdrop = null
+    }
+
+    /** The app of [taskId] is full screen behind the window now, which shows it below its last frame. */
+    fun showFullScreenApp(taskId: Int) {
+        if (isReleased || mirror != null || !card.isValid) return
+        mirror = LMOFreeformWindows.mirrorTask(taskId)?.also {
+            SurfaceControl.Transaction().reparent(it, card).setLayer(it, 0).show(it).apply()
+        }
+        animate()
     }
 
     /** The app now draws at this size. */
@@ -267,7 +314,7 @@ class FreeformStage(
                 schedule()
             } else {
                 lastFrameNanos = 0L
-                sampleContent()
+                if (!model.isHeld) sampleContent()
                 callback.onSettled()
             }
         }
@@ -279,15 +326,18 @@ class FreeformStage(
         if (!card.isValid || !app.isValid) return
         val rect = model.rect
         val scale = contentScale()
-        val height = model.shownHeight(contentWidth.toFloat(), contentHeight.toFloat())
         t.setPosition(card, rect.left, rect.top)
-            .setWindowCrop(card, ceil(rect.width).toInt(), ceil(height).toInt())
+            .setWindowCrop(card, ceil(rect.width).toInt(), ceil(rect.height).toInt())
             .setCornerRadius(card, model.corner)
             .setShadowRadius(card, SHADOW * density)
             // Nothing but the veil shows before the app has drawn.
             .setAlpha(card, model.alpha)
             .setMatrix(app, scale, 0f, 0f, scale)
             .setPosition(app, (rect.width - contentWidth * scale) / 2f, 0f)
+        mirror?.let {
+            val shrunk = rect.width / view.width.coerceAtLeast(1)
+            t.setMatrix(it, shrunk, 0f, 0f, shrunk)
+        }
         if (model.isBare) t.unsetColor(card)
     }
 

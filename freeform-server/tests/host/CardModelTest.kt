@@ -129,6 +129,21 @@ private fun gestures() {
     check("the left corner holds the right side still", near(g.right, right, 1f) && g.r.width < W * .7f, g.r)
 
     g = Rig()
+    val from = g.r
+    g.m.down(g.r.right, g.r.bottom, 0L)
+    for (i in 1..20) {
+        g.m.move(from.right - 10f * i, from.bottom - 10f * i * shape, 16L * i)
+        g.m.step(1 / 60f)
+        if (i == 2) check("resizing starts without a jump", from.right - g.r.right < 12f, from.right - g.r.right)
+    }
+    check("the corner stays under the finger", near(g.r.right, from.right - 200, 7 * D) &&
+        near(g.r.bottom, from.bottom - 200 * shape, 7 * D * shape), g.r)
+    val held = g.r
+    g.run(.2f)
+    check("and does not trail behind it", near(g.r.right, held.right, 1f), held.right - g.r.right)
+    g.m.up(400L)
+
+    g = Rig()
     check("a short pull on the line does nothing",
         g.drag(g.cx, g.bottom - 6, g.cx, g.bottom + 20) == CardAction.NONE && near(g.r.width, W * .72f), g.r)
     check("the line pulled down goes full screen",
@@ -194,17 +209,15 @@ private fun fullScreen() {
     val appW = W
     val appH = W * g.r.height / g.r.width
     check("the app fills its window", near(g.m.appScale(appW, appH), g.r.width / W, .01f), g.m.appScale(appW, appH))
-    check("all of the window shows", near(g.m.shownHeight(appW, appH), g.r.height))
     g.m.maximize()
     g.run(1.5f)
     check("full screen the app has its real size", near(g.m.appScale(appW, appH), 1f, .01f), g.m.appScale(appW, appH))
-    check("and leaves the rest to the app behind", near(g.m.shownHeight(appW, appH), appH, 4f), g.m.shownHeight(appW, appH))
     g.m.fadeOut()
     g.m.step(1 / 60f)
     check("also as it goes", near(g.m.appScale(appW, appH), 1f, .01f))
     val b = Rig()
     b.m.maximize(); b.m.backToWindow(); b.run(1.5f)
-    check("back in the window it fills that", near(b.m.shownHeight(appW, appH), b.r.height), b.m.shownHeight(appW, appH))
+    check("back in the window it fills that", near(b.m.appScale(appW, appH), b.r.width / W, .01f), b.m.appScale(appW, appH))
 }
 
 private fun keyboard() {
