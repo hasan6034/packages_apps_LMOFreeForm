@@ -25,10 +25,11 @@ object FreeformWindowManager {
         handler: Handler, context: Context,
         packageName: String, activityName: String, userId: Int, taskId: Int,
         pendingIntent: PendingIntent?, densityDpi: Int, fromIsland: Boolean = false,
+        pulled: PulledTask? = null,
     ) {
         val appConfig = AppConfig(packageName, activityName, pendingIntent, userId, taskId)
         val freeformConfig = FreeformConfig(densityDpi)
-        val window = FreeformWindow(handler, context, appConfig, freeformConfig, fromIsland)
+        val window = FreeformWindow(handler, context, appConfig, freeformConfig, fromIsland, pulled)
         dlog(TAG, "addWindow: $packageName/$activityName, freeformId=${window.getFreeformId()}" +
                 ", existing freeformWindows=$freeformWindows")
         freeformWindows[window.getFreeformId()]?.let { oldWindow ->
@@ -43,6 +44,12 @@ object FreeformWindowManager {
     @Synchronized
     fun findWindow(packageName: String): FreeformWindow? =
         windowOrder.lastOrNull { it.packageName == packageName && it.isOpen }
+
+    /** The task of a window that has been waiting for it left the screen. */
+    @Synchronized
+    fun onTaskLeft(taskId: Int) {
+        windowOrder.lastOrNull { it.isWaitingFor(taskId) }?.takeTask()
+    }
 
     @Synchronized
     fun openPackages(): Set<String> =

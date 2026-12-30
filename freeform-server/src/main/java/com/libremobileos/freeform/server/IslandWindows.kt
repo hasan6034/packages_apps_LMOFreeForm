@@ -10,22 +10,31 @@ import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.Context
+import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
+import android.os.ResultReceiver
 import android.os.SystemClock
 import android.os.UserHandle
 import android.util.Slog
 import android.view.Display
+import android.window.TaskSnapshotManager
 import com.libremobileos.freeform.island.IIslandWindows
 import com.libremobileos.freeform.island.IIslandWindowsListener
 import com.libremobileos.freeform.server.ui.CardLanding
 import com.libremobileos.freeform.server.ui.CardRect
 import com.libremobileos.freeform.server.ui.FreeformWindowManager
+import com.libremobileos.freeform.server.ui.MINI_CORNER
+import com.libremobileos.freeform.server.ui.PulledTask
 import com.libremobileos.freeform.server.ui.WINDOW_CORNER
+import com.libremobileos.freeform.server.ui.miniBounds
 import com.libremobileos.freeform.server.ui.openBounds
 
-/** The Dynamic Bar's side of freeform windows: it opens them, and they close into it. */
+/**
+ * The Dynamic Bar's side of freeform windows: it opens them, and they close into it. The launcher
+ * also comes here, with an app its recents gesture pulls into a mini window.
+ */
 object IslandWindows {
     private const val TAG = "LMOFreeform/IslandWindows"
 
@@ -59,6 +68,45 @@ object IslandWindows {
         override fun setListener(newListener: IIslandWindowsListener?) {
             enforceCaller()
             replaceListener(newListener)
+        }
+
+        override fun getMiniBounds(): FloatArray {
+            enforceCaller()
+            val metrics = context.resources.displayMetrics
+            val size = android.graphics.Point().also { context.display.getRealSize(it) }
+            val width = size.x.toFloat()
+            val height = size.y.toFloat()
+            val rect = miniBounds(metrics.density, width, height,
+                openBounds(metrics.density, width, height), right = true)
+            return floatArrayOf(rect.left, rect.top, rect.width, rect.height,
+                MINI_CORNER * metrics.density)
+        }
+
+        override fun openMini(
+            taskId: Int, packageName: String, activityName: String, userId: Int,
+            covered: ResultReceiver,
+        ) {
+            enforceCaller()
+            val identity = Binder.clearCallingIdentity()
+            // Still where the caller has it. An app that hides its content only gives its colors.
+            val image = try {
+                TaskSnapshotManager.getInstance().takeTaskSnapshot(taskId, true)?.wrapToBitmap()
+            } catch (e: Exception) {
+                Slog.w(TAG, "no image of task $taskId", e)
+                null
+            } finally {
+                Binder.restoreCallingIdentity(identity)
+            }
+            handler.post {
+                FreeformWindowManager.addWindow(handler, context, packageName, activityName, userId,
+                    taskId, null, context.resources.displayMetrics.densityDpi,
+                    pulled = PulledTask(image) { covered.send(0, null) })
+            }
+        }
+
+        override fun onTaskLeft(taskId: Int) {
+            enforceCaller()
+            handler.post { FreeformWindowManager.onTaskLeft(taskId) }
         }
 
         private fun enforceCaller() = context.enforceCallingOrSelfPermission(

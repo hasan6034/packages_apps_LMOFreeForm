@@ -171,6 +171,19 @@ private fun mini() {
     check("a tap brings the window back as it was", !g.m.isMini && near(g.r.width, before.width) && near(g.r.top, before.top), g.r)
 }
 
+private fun pulledIn() {
+    val m = CardModel(D, W, H, openBounds(D, W, H))
+    m.showMini()
+    val mini = miniBounds(D, W, H, openBounds(D, W, H), right = true)
+    check("an app pulled into the corner is there at once", m.isMini && m.rect == mini, m.rect)
+    check("to be seen", m.alpha == 1f && near(m.corner, MINI_CORNER * D, .1f))
+    check("without the controls of a window", m.chrome == 0f)
+    check("and takes touches there", m.restingRect == mini, m.restingRect)
+    m.toggleMini()
+    repeat(90) { m.step(1 / 60f) }
+    check("a tap makes it a window", !m.isMini && near(m.rect.width, W * .72f), m.rect)
+}
+
 private fun landing() {
     val g = Rig()
     val pill = CardRect(560f, 10f, 320f, 126f)
@@ -255,7 +268,7 @@ private fun keyboard() {
 }
 
 fun main() {
-    keyboard(); fullScreen(); geometry(); springs(); handles(); gestures(); mini(); landing(); screen()
+    pulledIn(); keyboard(); fullScreen(); geometry(); springs(); handles(); gestures(); mini(); landing(); screen()
     if (failed > 0) { println("$failed failed"); kotlin.system.exitProcess(1) }
     println("CardModelTest: all passed")
 }

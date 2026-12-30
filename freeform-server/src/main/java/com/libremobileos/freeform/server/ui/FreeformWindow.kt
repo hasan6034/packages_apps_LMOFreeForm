@@ -47,6 +47,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** An app that is on its way into a mini window: its last image, and whom to tell once that is up. */
+class PulledTask(val image: Bitmap?, val covered: Runnable)
+
 class FreeformWindow(
     private val handler: Handler,
     val context: Context,
@@ -54,6 +57,8 @@ class FreeformWindow(
     val freeformConfig: FreeformConfig,
     /** The Dynamic Bar covers the window until its app has drawn. */
     private val fromIsland: Boolean = false,
+    /** The launcher has pulled a full screen app into the corner, where this takes over from it. */
+    private val pulled: PulledTask? = null,
 ): ILMOFreeformDisplayCallback.Stub(), FreeformStage.Callback,
     WindowManagerInternal.DisplaySecureContentListener {
 
@@ -99,6 +104,9 @@ class FreeformWindow(
     private var isMaximizing = false
     // The Dynamic Bar still waits for the window.
     private var isIslandWaiting = fromIsland
+    // The launcher still has the task on screen: it may only move once that let go of it.
+    private var isTaskHeld = pulled != null
+    private val takeTaskRunnable = Runnable { takeTask() }
     // Set when the task went away on its own, so closing only has to animate the window out.
     private var isTaskRemoved = false
     private val finishCloseRunnable = Runnable {
@@ -188,6 +196,7 @@ class FreeformWindow(
         private const val FULL_SCREEN_HANDOVER_MS = 300L
         private const val BACKDROP_TIMEOUT_MS = 200L
         private const val FIRST_FRAME_TIMEOUT_MS = 2000L
+        private const val TASK_HELD_TIMEOUT_MS = 1500L
         // A few frames for the window to be on screen.
         private const val SHOW_DELAY_MS = 50L
         // Room the app leaves for the dots and the line, dp on screen.
@@ -284,7 +293,7 @@ class FreeformWindow(
      */
     private fun onFirstFrame() {
         if (!isAwaitingFirstFrame) return
-        if ((isRelaunching || isIslandWaiting) && isWithoutApp()) {
+        if ((isRelaunching || isIslandWaiting || pulled != null) && isWithoutApp()) {
             awaitFirstFrame()
             return
         }
@@ -323,14 +332,36 @@ class FreeformWindow(
             setContentInsets()
             val listener = FreeformTaskStackListener(displayId, this)
             freeformTaskStackListener = listener
-            workerHandler.post {
-                if (isClosing) return@post
-                val launched = runCatching { launchOnDisplay(displayId, listener) }
-                    .onFailure { Slog.e(TAG, "Could not launch the freeform task", it) }
-                    .getOrDefault(false)
-                if (!launched) handler.post { destroy("onDisplayAdd:launch failed") }
-            }
+            if (!isTaskHeld) launch(listener)
         }
+    }
+
+    private fun launch(listener: FreeformTaskStackListener) {
+        val id = displayId
+        workerHandler.post {
+            if (isClosing) return@post
+            val launched = runCatching { launchOnDisplay(id, listener) }
+                .onFailure { Slog.e(TAG, "Could not launch the freeform task", it) }
+                .getOrDefault(false)
+            if (!launched) handler.post { destroy("onDisplayAdd:launch failed") }
+        }
+    }
+
+    /** Whether it waits for [taskId] to leave the screen. */
+    fun isWaitingFor(taskId: Int) = isTaskHeld && appConfig.taskId == taskId && isOpen
+
+    /**
+     * The task has left the screen, so it can come here.
+     * Called in system handler
+     */
+    fun takeTask() {
+        if (!isTaskHeld) return
+        isTaskHeld = false
+        handler.removeCallbacks(takeTaskRunnable)
+        if (isClosing) return
+        handler.removeCallbacks(revealContentRunnable)
+        if (isAwaitingFirstFrame) handler.postDelayed(revealContentRunnable, FIRST_FRAME_TIMEOUT_MS)
+        freeformTaskStackListener?.let { launch(it) }
     }
 
     /**
@@ -452,14 +483,22 @@ class FreeformWindow(
         stage = newStage
         runCatching {
             newStage.show(content, freeformConfig.freeformWidth, freeformConfig.freeformHeight)
-            if (!fromIsland && isAwaitingFirstFrame) newStage.showVeil(veilColor())
-            // Behind the Dynamic Bar's card it only shows up once that can uncover it.
-            if (!fromIsland) newStage.move { popIn() }
+            if (pulled != null) {
+                newStage.showImage(pulled.image, veilColor(), pulled.covered)
+                newStage.move { showMini() }
+                handler.postDelayed(takeTaskRunnable, TASK_HELD_TIMEOUT_MS)
+            } else if (!fromIsland) {
+                // Behind the Dynamic Bar's card it only shows up once that can uncover it.
+                if (isAwaitingFirstFrame) newStage.showVeil(veilColor())
+                newStage.move { popIn() }
+            }
             isDisplayRequested = true
             LMOFreeformServiceHolder.createDisplay(freeformConfig, appConfig, contentSurface, this)
             FreeformWindowManager.moveToTop(this)
             if (FreeformWindowManager.isHiddenForRecents()) updateHiddenForRecents(true)
-            if (isAwaitingFirstFrame) handler.postDelayed(revealContentRunnable, FIRST_FRAME_TIMEOUT_MS)
+            if (isAwaitingFirstFrame && !isTaskHeld) {
+                handler.postDelayed(revealContentRunnable, FIRST_FRAME_TIMEOUT_MS)
+            }
             displayManager.registerDisplayListener(displayListener, handler)
             windowManagerInt.registerDisplaySecureContentListener(this)
             windowManagerInt.registerWindowFocusChangeListener(focusChangeListener)

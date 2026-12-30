@@ -267,6 +267,16 @@ class CardModel(
         controls.aim(1f, 120f, 1f)
     }
 
+    /** Appears in the corner, at once, as the mini window an app has been pulled into. */
+    fun showMini() {
+        state = State.MINI
+        rest()
+        hold(cornerBounds)
+        r.snap(MINI_CORNER * d)
+        fade.snap(1f)
+        controls.snap(0f)
+    }
+
     /** Appears by itself, growing a little. */
     fun popIn() {
         show()

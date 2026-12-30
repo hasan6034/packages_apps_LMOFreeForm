@@ -7,9 +7,13 @@ package com.libremobileos.freeform.server.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.MotionEvent
 import android.view.View
@@ -33,6 +37,15 @@ class FreeformFrameView(
     /** Opacity of the plain card with the app's icon that stands in for an app not drawn yet. */
     var veil = 0f
     var veilColor = Color.BLACK
+    /** The app's last image, to stand in for it instead. */
+    var veilImage: Bitmap? = null
+        set(value) {
+            field = value
+            veilShader = value?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        }
+    private var veilShader: BitmapShader? = null
+    private val veilMatrix = Matrix()
+    private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     /** 0 on dark content, 1 on light. */
     var dotsOnLight = 0f
@@ -68,7 +81,17 @@ class FreeformFrameView(
             fill.style = Paint.Style.FILL
         }
 
-        if (veil > 0.01f) {
+        val image = veilImage
+        if (veil > 0.01f && image != null) {
+            // As wide as the window, from its top edge down, like the app itself.
+            val scale = card.width / image.width
+            veilMatrix.setScale(scale, scale)
+            veilMatrix.postTranslate(card.left, card.top)
+            veilShader?.setLocalMatrix(veilMatrix)
+            picture.shader = veilShader
+            picture.alpha = (255 * veil * alpha).roundToInt()
+            canvas.drawRoundRect(card.left, card.top, card.right, card.bottom, corner, corner, picture)
+        } else if (veil > 0.01f) {
             fill.color = faded(veilColor, veil * alpha)
             canvas.drawRoundRect(card.left, card.top, card.right, card.bottom, corner, corner, fill)
             icon?.apply {

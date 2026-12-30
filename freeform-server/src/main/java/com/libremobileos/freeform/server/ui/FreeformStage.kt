@@ -7,6 +7,7 @@ package com.libremobileos.freeform.server.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Insets
 import android.graphics.Matrix
@@ -251,6 +252,18 @@ class FreeformStage(
         animate()
     }
 
+    /** Covers the app, or [color] if there is none, with [image], and tells once that is on screen. */
+    fun showImage(image: Bitmap?, color: Int, shown: Runnable) {
+        view.veilImage = image
+        showVeil(color)
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) =
+                v.viewTreeObserver.registerFrameCommitCallback { handler.postDelayed(shown, FEW_FRAMES_MS) }
+
+            override fun onViewDetachedFromWindow(v: View) {}
+        })
+    }
+
     fun hideVeil() {
         veil.aim(0f, 300f, 1f)
         animate()
@@ -314,6 +327,7 @@ class FreeformStage(
                 schedule()
             } else {
                 lastFrameNanos = 0L
+                if (veil.value == 0f) view.veilImage = null
                 if (!model.isHeld) sampleContent()
                 callback.onSettled()
             }
@@ -492,6 +506,7 @@ class FreeformStage(
         const val TAG = "LMOFreeform/FreeformStage"
         const val SHADOW = 18f
         const val FIRST_STEP = 1 / 120f
+        const val FEW_FRAMES_MS = 35L
         const val LONGEST_STEP = 1 / 20f
         /** Long enough for every spring to have arrived. */
         const val SETTLED = 10f
